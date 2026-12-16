@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account Format Copier</title>
+<style>
+  :root{
+    --bg:#f3f5f7; --surface:#ffffff; --ink:#16212b; --muted:#5b6b78;
+    --line:#d5dce2; --accent:#0e6e6e; --accent-ink:#ffffff; --ok:#1c7c3c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#10161b; --surface:#18212a; --ink:#e8eef3; --muted:#93a3b0;
+           --line:#2a3744; --accent:#3fb6b2; --accent-ink:#08201f; --ok:#5fd08a; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;padding:16px}
+  main{max-width:640px;margin:0 auto}
+  h1{font-size:1.4rem;margin:8px 0 4px}
+  p.lead{margin:0 0 16px;color:var(--muted)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  label.f{display:block;font-weight:600;margin:12px 0 4px}
+  .card>label.f:first-child{margin-top:0}
+  input[type=text],input[type=password],textarea{width:100%;padding:10px;border:1px solid var(--line);
+       border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+  textarea{min-height:90px;resize:vertical}
+  input:focus,textarea:focus,button:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .row{display:flex;gap:8px;align-items:flex-end}
+  .row>div{flex:1}
+  button{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;padding:10px 14px;
+       border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink)}
+  button.ghost{background:transparent;color:var(--accent)}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font:14px/1.6 ui-monospace,Consolas,monospace;
+      background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:120px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ok);
+      color:#fff;padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .note{font-size:.85rem;color:var(--muted)}
+  .apibox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:12px}
+  .apibox .head{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+  .apibox input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+  .apibox .body{margin-top:8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Account Format Copier</h1>
+  <p class="lead">Field fill koro, format auto toiri hobe. Ek click-e copy.</p>
+
+  <section class="card">
+    <label class="f" for="uid">Uid</label>
+    <input type="text" id="uid" autocomplete="off">
+
+    <label class="f" for="pass">Pass</label>
+    <div class="row">
+      <div><input type="password" id="pass" autocomplete="off"></div>
+      <button class="ghost" type="button" id="toggle">Show</button>
+    </div>
+
+    <label class="f" for="fa">2fa</label>
+    <input type="text" id="fa" autocomplete="off">
+
+    <div id="bmWrap">
+      <label class="f" for="bm">Bm Name</label>
+      <input type="text" id="bm" autocomplete="off">
+    </div>
+
+    <div class="apibox">
+      <label class="head"><input type="checkbox" id="api1on"> Api 1 ache</label>
+      <div class="body hidden" id="api1body">
+        <input type="text" id="api1" placeholder="Api 1 name" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="apibox">
+      <label class="head"><input type="checkbox" id="api2on"> Api 2 ache</label>
+      <div class="body hidden" id="api2body">
+        <input type="text" id="api2" placeholder="Api 2 name" autocomplete="off">
+      </div>
+    </div>
+    <p class="note">Api 1 ba Api 2 select korle Bm Name box lukiye jabe, ar format-e "BM Name ⬇️" boshe jabe.</p>
+
+    <div class="apibox">
+      <label class="head"><input type="checkbox" id="cookieson"> Cookies ache</label>
+      <div class="body hidden" id="cookiesbody">
+        <textarea id="cookies" placeholder="Cookies" autocomplete="off"></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="copyAll">Copy full format</button>
+      <button type="button" class="ghost" id="clear">Clear all</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <label class="f">Preview</label>
+    <pre id="out"></pre>
+    <p class="note">Data sudhu tomar browser-e thake. Kothao pathano hoy na, save-o hoy na.</p>
+  </section>
+</main>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+  const el = id => document.getElementById(id);
+  const text = ["uid","pass","fa","bm","api1","api2","cookies"];
+  const v = id => el(id).value.trim();
+
+  function build(){
+    const a1 = el("api1on").checked, a2 = el("api2on").checked;
+    const lines = ["Uid: " + v("uid"), "Pass: " + v("pass"), "2fa : " + v("fa"), ""];
+    if (a1 || a2){
+      lines.push("BM Name ⬇️", "");
+      if (a1) lines.push("Api 1 : " + v("api1"), "");
+      if (a2) lines.push("Api2 : " + v("api2"), "");
+    } else {
+      lines.push("Bm Name: " + v("bm"), "");
+    }
+    if (el("cookieson").checked) lines.push("Cookies: " + v("cookies"));
+    return lines.join("\n").trim();
+  }
+
+  function sync(){
+    const a1 = el("api1on").checked, a2 = el("api2on").checked;
+    el("api1body").classList.toggle("hidden", !a1);
+    el("api2body").classList.toggle("hidden", !a2);
+    el("bmWrap").classList.toggle("hidden", a1 || a2);
+    el("cookiesbody").classList.toggle("hidden", !el("cookieson").checked);
+    el("out").textContent = build();
+  }
+
+  function toast(msg){
+    const t = el("toast"); t.textContent = msg; t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 1400);
+  }
+
+  async function copy(s){
+    try { await navigator.clipboard.writeText(s); }
+    catch(e){
+      const ta = document.createElement("textarea");
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    toast("Copied");
+  }
+
+  text.forEach(i => el(i).addEventListener("input", sync));
+  ["api1on","api2on","cookieson"].forEach(i => el(i).addEventListener("change", sync));
+  el("copyAll").addEventListener("click", () => copy(build()));
+  el("clear").addEventListener("click", () => {
+    text.forEach(i => el(i).value = "");
+    el("api1on").checked = false; el("api2on").checked = false; el("cookieson").checked = false; sync();
+  });
+  el("toggle").addEventListener("click", () => {
+    const p = el("pass"), show = p.type === "password";
+    p.type = show ? "text" : "password";
+    el("toggle").textContent = show ? "Hide" : "Show";
+  });
+  sync();
+</script>
+</body>
+</html>
